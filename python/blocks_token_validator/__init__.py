@@ -91,7 +91,7 @@ class Validator:
             raise ValidatorError("expired_token", "token expired")
         except jwt.PyJWTError as e:
             raise ValidatorError("invalid_token", str(e))
-        if payload.get("iss") != self.issuer:
+        if self.issuer and payload.get("iss") != self.issuer:
             raise ValidatorError("invalid_issuer", "issuer does not match this tenant")
         self._check_audience(payload)
         return self._principal(payload)
