@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'lib/blocks_token_validator'
+require_relative 'lib/blocks_token_validator/version'
 
 Gem::Specification.new do |spec|
   spec.name = 'blocks_token_validator'

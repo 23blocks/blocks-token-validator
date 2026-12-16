@@ -5,6 +5,7 @@ require 'openssl'
 require 'net/http'
 require 'json'
 require 'digest'
+require_relative 'blocks_token_validator/version'
 
 # One token validator for every 23blocks block.
 #
@@ -22,7 +23,6 @@ require 'digest'
 # resource audience (RFC 8707). An agent token minted for another
 # block fails here before any controller runs.
 module BlocksTokenValidator
-  VERSION = '0.1.0'
   LEGACY_AUDIENCES = %w[client_app api_service].freeze
   MAX_CLOCK_SKEW_SEC = 30
 
