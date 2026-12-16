@@ -235,3 +235,5 @@ module BlocksTokenValidator
     end
   end
 end
+
+require_relative 'blocks_token_validator/rails_adapter'

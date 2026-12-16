@@ -123,3 +123,30 @@ class ValidatorTest < Minitest::Test
     assert_nil BlocksTokenValidator.grant_hash(nil)
   end
 end
+
+class RailsAdapterTest < Minitest::Test
+  Company = Struct.new(:auth_configuration, :rsa_public_key_pem, :api_access_key,
+                       :unique_id, :auth_config, keyword_init: true)
+
+  def test_adapter_returns_legacy_context
+    key = OpenSSL::PKey::RSA.generate(2048)
+    company = Company.new(
+      auth_configuration: { 'key_source' => 'company_rsa',
+                            'issuer' => 'https://auth.23blocks.com/apps/{url_id}' },
+      rsa_public_key_pem: key.public_key.to_pem,
+      api_access_key: 'acme-key', unique_id: 'co-1',
+      auth_config: { 'url_id' => 'acme' }
+    )
+    token = JWT.encode({ iss: 'https://auth.23blocks.com/apps/acme', sub: 'agent:ag-1',
+                         aud: %w[client_app api_service acme-key],
+                         exp: Time.now.to_i + 3600, iat: Time.now.to_i, jti: 'j',
+                         token_type: 'agent', agent_id: 'ag-1', scopes: ['docs.read'] },
+                       key, 'RS256')
+    ctx = BlocksTokenValidator::RailsAdapter.validate(
+      token, company, resource: 'https://api.23blocks.com/jarvis')
+    assert_equal 'ag-1', ctx[:user_unique_id]
+    assert_equal 'co-1', ctx[:company_id]
+    assert_equal ['docs.read'], ctx[:scopes]
+    assert_equal 'agent', ctx[:token_type]
+  end
+end
