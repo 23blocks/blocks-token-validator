@@ -24,12 +24,12 @@ class ValidatorTest < Minitest::Test
     )
   end
 
-  def mint(claims, key: @key, alg: 'RS256')
+  def mint(claims = {}, key: @key, alg: 'RS256', **kwargs)
     JWT.encode({
       iss: ISSUER, sub: 'user-1', aud: %w[client_app api_service acme-key],
       exp: Time.now.to_i + 3600, iat: Time.now.to_i, jti: 'j-1',
       user_unique_id: 'user-1', user_role_id: 'admin', scopes: ['docs.read']
-    }.merge(claims), key, alg)
+    }.merge(claims).merge(kwargs), key, alg)
   end
 
   def agent_claims(extra = {})
