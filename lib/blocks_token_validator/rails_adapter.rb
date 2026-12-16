@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+require 'time'
 
 # Adapter for 23blocks Rails blocks. Replaces JsonToken.validate_token_universal.
 # Returns the same user context hash the controllers already consume.
