@@ -120,6 +120,9 @@ module BlocksTokenValidator
         raise Error.new('invalid_token', 'token missing key ID') unless kid
 
         jwk = fetch_jwks.find { |k| k['kid'] == kid }
+        # Unknown kid may mean the issuer rotated keys since the
+        # cache filled. Force one refresh before refusing.
+        jwk ||= fetch_jwks(force: true).find { |k| k['kid'] == kid }
         raise Error.new('invalid_token', 'signing key not found') unless jwk
 
         JWT::JWK.import(jwk).keypair
@@ -136,12 +139,21 @@ module BlocksTokenValidator
       fresh = @jwks_cache && (Time.now - @jwks_fetched_at) < 3600
       return @jwks_cache if fresh && !force
 
-      response = Net::HTTP.get_response(URI(@jwks_uri))
+      uri = URI(@jwks_uri)
+      response = Net::HTTP.start(uri.hostname, uri.port,
+                                 use_ssl: uri.scheme == 'https',
+                                 open_timeout: 5, read_timeout: 5) do |http|
+        http.get(uri.request_uri)
+      end
       raise Error.new('jwks_unavailable', "JWKS fetch failed: #{response.code}") unless response.is_a?(Net::HTTPSuccess)
 
       @jwks_cache = JSON.parse(response.body)['keys'] || []
       @jwks_fetched_at = Time.now
       @jwks_cache
+    rescue Error
+      raise
+    rescue StandardError => e
+      raise Error.new('jwks_unavailable', "JWKS fetch failed: #{e.class}")
     end
 
     def decode_verified(token, key)
@@ -149,6 +161,7 @@ module BlocksTokenValidator
         algorithm: 'RS256',
         verify_expiration: true,
         verify_iat: true,
+        verify_not_before: true,
         leeway: MAX_CLOCK_SKEW_SEC
       }
       JWT.decode(token, key, true, options)[0]
@@ -161,7 +174,9 @@ module BlocksTokenValidator
     end
 
     def check_audience(payload)
-      audiences = Array(payload['aud'])
+      # Only string audiences count. A malformed aud claim is a
+      # coded refusal, never a crash in the caller.
+      audiences = Array(payload['aud']).select { |a| a.is_a?(String) }
       agent = agent_token?(payload)
 
       if audiences.include?(@resource)
@@ -190,13 +205,19 @@ module BlocksTokenValidator
     end
 
     def scopes_of(payload)
-      from_array = Array(payload['scopes'])
+      from_array = Array(payload['scopes']).select { |s| s.is_a?(String) }
       from_string = payload['scope'].to_s.split
       (from_array + from_string).uniq
     end
 
     def principal(payload)
       agent = agent_token?(payload)
+      if agent && (payload['agent_id'].nil? || payload['agent_id'].to_s.empty?)
+        raise Error.new('invalid_token', 'agent token carries no agent_id')
+      end
+      if !agent && (payload['user_unique_id'] || payload['sub']).nil?
+        raise Error.new('invalid_token', 'token carries no subject')
+      end
       Principal.new(
         # One identity rule in each block: agent:<id> for agent tokens.
         user_unique_id: agent ? "agent:#{payload['agent_id']}" : payload['user_unique_id'] || payload['sub'],

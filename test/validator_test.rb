@@ -93,6 +93,26 @@ class ValidatorTest < Minitest::Test
     assert_raises(BlocksTokenValidator::Error) { @validator.validate(mint({}, key: other)) }
   end
 
+  def test_malformed_audience_is_coded_refusal_not_crash
+    err = assert_raises(BlocksTokenValidator::Error) do
+      @validator.validate(mint(aud: [123, nil]))
+    end
+    assert_equal 'invalid_audience', err.code
+  end
+
+  def test_agent_token_without_agent_id_fails
+    err = assert_raises(BlocksTokenValidator::Error) do
+      @strict.validate(mint(token_type: 'agent', agent_id: nil, aud: [RESOURCE]))
+    end
+    assert_equal 'invalid_token', err.code
+  end
+
+  def test_future_nbf_fails
+    assert_raises(BlocksTokenValidator::Error) do
+      @validator.validate(mint(nbf: Time.now.to_i + 3600))
+    end
+  end
+
   def test_grant_hash_binds_terms
     g = { issuer: ISSUER, agent_id: 'ag-1', sponsor: 'ana@acme.example',
           permissions: %w[docs.read tickets.write], expires_at: nil }
