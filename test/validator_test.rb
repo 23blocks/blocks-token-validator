@@ -63,6 +63,28 @@ class ValidatorTest < Minitest::Test
     assert_equal 'invalid_audience', err.code
   end
 
+  def test_jwks_token_passes
+    jwk = JWT::JWK.new(@key.public_key, kid: 'key-1').export.transform_keys(&:to_s)
+    response = Net::HTTPOK.new('1.1', '200', 'OK')
+    response.define_singleton_method(:body) { JSON.generate('keys' => [jwk]) }
+    http_class = Struct.new(:response) do
+      def get(_uri)
+        response
+      end
+    end
+    http = http_class.new(response)
+    validator = BlocksTokenValidator::Validator.new(
+      issuer: ISSUER, resource: RESOURCE, api_access_key: 'acme-key',
+      jwks_uri: "#{ISSUER}/.well-known/jwks.json"
+    )
+    token = JWT.encode({ iss: ISSUER, sub: 'user-1', aud: 'acme-key',
+                         exp: Time.now.to_i + 3600, iat: Time.now.to_i },
+                       @key, 'RS256', kid: 'key-1')
+    Net::HTTP.stub(:start, ->(*_args, **_kwargs, &block) { block.call(http) }) do
+      assert_equal 'user-1', validator.validate(token).user_unique_id
+    end
+  end
+
   def test_wrong_issuer_fails
     err = assert_raises(BlocksTokenValidator::Error) do
       @validator.validate(mint(iss: 'https://auth.23blocks.com/other'))
