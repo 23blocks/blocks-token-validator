@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require 'minitest/mock'
 require_relative '../lib/blocks_token_validator'
 
 class ValidatorTest < Minitest::Test
