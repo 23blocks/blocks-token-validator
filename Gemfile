@@ -2,4 +2,5 @@
 
 source 'https://rubygems.org'
 gemspec
-gem 'minitest'
+# minitest 6 dropped minitest/mock, which the JWKS test uses.
+gem 'minitest', '~> 5.0'
