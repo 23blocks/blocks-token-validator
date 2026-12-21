@@ -25,6 +25,8 @@ require_relative 'blocks_token_validator/version'
 module BlocksTokenValidator
   LEGACY_AUDIENCES = %w[client_app api_service].freeze
   MAX_CLOCK_SKEW_SEC = 30
+  # A token without one of these is refused: without exp it would never end.
+  REQUIRED_CLAIMS = %w[exp iat iss sub aud].freeze
 
   class Error < StandardError
     attr_reader :code
@@ -162,6 +164,7 @@ module BlocksTokenValidator
         verify_expiration: true,
         verify_iat: true,
         verify_not_before: true,
+        required_claims: REQUIRED_CLAIMS,
         leeway: MAX_CLOCK_SKEW_SEC
       }
       JWT.decode(token, key, true, options)[0]
