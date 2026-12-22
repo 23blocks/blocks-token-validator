@@ -47,6 +47,26 @@ class ValidatorTest < Minitest::Test
     end
   end
 
+  def refused(claims)
+    err = assert_raises(BlocksTokenValidator::Error) { @validator.validate(mint(claims)) }
+    assert_equal 'invalid_token', err.code
+  end
+
+  def test_blank_or_null_sub_is_refused
+    refused(sub: '', user_unique_id: nil)
+    refused(sub: nil)
+    refused(sub: '  ')
+  end
+
+  def test_blank_user_unique_id_is_refused
+    refused(user_unique_id: '')
+  end
+
+  def test_malformed_exp_is_a_coded_refusal
+    refused(exp: [1])
+    refused(exp: true)
+  end
+
   def test_user_platform_token_passes
     p = @validator.validate(mint({}))
     assert_equal 'user-1', p.user_unique_id

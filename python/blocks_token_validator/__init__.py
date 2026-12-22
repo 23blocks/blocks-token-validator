@@ -59,6 +59,10 @@ def grant_hash(grant):
     return hashlib.sha256(json.dumps(canonical, separators=(",", ":")).encode()).hexdigest()
 
 
+def _blank(value):
+    return not isinstance(value, str) or not value.strip()
+
+
 class Validator:
     def __init__(self, *, issuer, resource, api_access_key=None,
                  rsa_public_key_pem=None, jwks_uri=None,
@@ -92,6 +96,12 @@ class Validator:
             raise ValidatorError("expired_token", "token expired")
         except jwt.PyJWTError as e:
             raise ValidatorError("invalid_token", str(e))
+        except TypeError:
+            raise ValidatorError("invalid_token", "token carries a malformed claim")
+        if _blank(payload.get("sub")):
+            raise ValidatorError("invalid_token", "token carries no subject")
+        if payload.get("user_unique_id") is not None and _blank(payload.get("user_unique_id")):
+            raise ValidatorError("invalid_token", "token carries a blank subject")
         if self.issuer and payload.get("iss") != self.issuer:
             raise ValidatorError("invalid_issuer", "issuer does not match this tenant")
         self._check_audience(payload)
