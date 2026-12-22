@@ -168,8 +168,8 @@ module BlocksTokenValidator
         leeway: MAX_CLOCK_SKEW_SEC
       }
       JWT.decode(token, key, true, options)[0]
-    rescue JWT::InvalidPayload, NoMethodError, TypeError
-      # What jwt 2.x and 3.x raise for an exp that is a list or true; none is a DecodeError.
+    rescue NoMethodError, TypeError
+      # jwt 2.x raises these for an exp that is a list or true.
       raise Error.new('invalid_token', 'token carries a malformed claim')
     end
 
