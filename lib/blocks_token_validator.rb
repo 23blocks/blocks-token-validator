@@ -168,6 +168,13 @@ module BlocksTokenValidator
         leeway: MAX_CLOCK_SKEW_SEC
       }
       JWT.decode(token, key, true, options)[0]
+    rescue NoMethodError, TypeError
+      # jwt 2.x raises these for an exp that is a list or true.
+      raise Error.new('invalid_token', 'token carries a malformed claim')
+    end
+
+    def blank?(value)
+      !value.is_a?(String) || value.strip.empty?
     end
 
     def check_issuer(payload)
@@ -218,7 +225,7 @@ module BlocksTokenValidator
       if agent && (payload['agent_id'].nil? || payload['agent_id'].to_s.empty?)
         raise Error.new('invalid_token', 'agent token carries no agent_id')
       end
-      if !agent && (payload['user_unique_id'] || payload['sub']).nil?
+      if blank?(payload['sub']) || (!agent && blank?(payload['user_unique_id'] || payload['sub']))
         raise Error.new('invalid_token', 'token carries no subject')
       end
       Principal.new(

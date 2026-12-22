@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'base64'
 require 'minitest/autorun'
 require 'minitest/mock'
 require_relative '../lib/blocks_token_validator'
@@ -43,6 +44,35 @@ class ValidatorTest < Minitest::Test
       claims = JWT.decode(mint({}), nil, false)[0]
       claims.delete(claim)
       err = assert_raises(BlocksTokenValidator::Error) { @validator.validate(JWT.encode(claims, @key, 'RS256')) }
+      assert_equal 'invalid_token', err.code
+    end
+  end
+
+  def refused(claims)
+    err = assert_raises(BlocksTokenValidator::Error) { @validator.validate(mint(claims)) }
+    assert_equal 'invalid_token', err.code
+  end
+
+  # JWT.encode refuses to sign a malformed claim, so sign the JSON by hand.
+  def signed_raw(claims)
+    payload = JWT.decode(mint({}), nil, false)[0].merge(claims.transform_keys(&:to_s))
+    input = [{ alg: 'RS256' }, payload].map { |part| Base64.urlsafe_encode64(JSON.generate(part), padding: false) }.join('.')
+    "#{input}.#{Base64.urlsafe_encode64(@key.sign('SHA256', input), padding: false)}"
+  end
+
+  def test_blank_or_null_sub_is_refused
+    refused(sub: '', user_unique_id: nil)
+    refused(sub: nil)
+    refused(sub: '  ')
+  end
+
+  def test_blank_user_unique_id_is_refused
+    refused(user_unique_id: '')
+  end
+
+  def test_malformed_exp_is_a_coded_refusal
+    [[1], true].each do |exp|
+      err = assert_raises(BlocksTokenValidator::Error) { @validator.validate(signed_raw(exp: exp)) }
       assert_equal 'invalid_token', err.code
     end
   end

@@ -43,6 +43,19 @@ def test_token_without_a_required_claim_is_refused(keys, claim):
     assert e.value.code == "invalid_token"
 
 
+@pytest.mark.parametrize("claims", [
+    {"sub": ""}, {"sub": None}, {"sub": "  "}, {"user_unique_id": ""}, {"exp": [1]}, {"exp": True}])
+def test_blank_identity_or_malformed_exp_is_refused(keys, claims):
+    key, pem = keys
+    try:
+        token = mint(key, claims)
+    except TypeError:
+        pytest.skip("this PyJWT refuses to sign it")
+    with pytest.raises(ValidatorError) as e:
+        make(pem).validate(token)
+    assert e.value.code in ("invalid_token", "expired_token")
+
+
 def test_user_platform_token(keys):
     key, pem = keys
     p = make(pem).validate(mint(key, {}))
