@@ -33,6 +33,16 @@ def make(pem, strict=False):
                      rsa_public_key_pem=pem, legacy_agent_audience=not strict)
 
 
+@pytest.mark.parametrize("claim", ["exp", "iat", "iss", "sub", "aud"])
+def test_token_without_a_required_claim_is_refused(keys, claim):
+    key, pem = keys
+    claims = jwt.decode(mint(key, {}), options={"verify_signature": False})
+    del claims[claim]
+    with pytest.raises(ValidatorError) as e:
+        make(pem).validate(jwt.encode(claims, key, algorithm="RS256"))
+    assert e.value.code == "invalid_token"
+
+
 def test_user_platform_token(keys):
     key, pem = keys
     p = make(pem).validate(mint(key, {}))

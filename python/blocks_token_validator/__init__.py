@@ -84,7 +84,8 @@ class Validator:
         try:
             payload = jwt.decode(
                 token, key, algorithms=["RS256"],
-                options={"verify_aud": False, "verify_iss": False},
+                options={"verify_aud": False, "verify_iss": False,
+                         "require": ["exp", "iat", "iss", "sub", "aud"]},
                 leeway=MAX_CLOCK_SKEW_SEC,
             )
         except jwt.ExpiredSignatureError:

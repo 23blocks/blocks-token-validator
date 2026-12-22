@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "blocks-token-validator"
-version = "0.2.0"
+version = "0.2.1"
 description = "One token validator for every 23blocks block"
 requires-python = ">=3.10"
 dependencies = ["pyjwt[crypto]>=2.8"]

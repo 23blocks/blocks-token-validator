@@ -38,6 +38,15 @@ class ValidatorTest < Minitest::Test
       agent_name: 'Helper', user_unique_id: nil }.merge(extra)
   end
 
+  %w[exp iat iss sub aud].each do |claim|
+    define_method("test_token_without_#{claim}_is_refused") do
+      claims = JWT.decode(mint({}), nil, false)[0]
+      claims.delete(claim)
+      err = assert_raises(BlocksTokenValidator::Error) { @validator.validate(JWT.encode(claims, @key, 'RS256')) }
+      assert_equal 'invalid_token', err.code
+    end
+  end
+
   def test_user_platform_token_passes
     p = @validator.validate(mint({}))
     assert_equal 'user-1', p.user_unique_id
